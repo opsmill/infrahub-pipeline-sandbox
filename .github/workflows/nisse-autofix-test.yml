@@ -1,0 +1,33 @@
+# Temporary test of Claude's Auto-fix. Red fails the check, and green gets a review comment from the bot.
+name: nisse Auto-fix test
+on:
+  pull_request:
+    branches: [nisse-autofix-test]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait, so that the Claude session is idle when the check ends
+        run: sleep 360
+      - name: Check the light
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          light=$(cat signal.txt)
+          echo "$light"
+          if [ "$light" = "light: red" ]; then
+            echo "The light is red. Set it to green in signal.txt."
+            exit 1
+          fi
+          if [ "$light" = "light: green" ]; then
+            gh api "repos/$REPO/pulls/$PR/comments" -f body="/nisse set the light to orange" \
+              -f commit_id="$SHA" -f path=signal.txt -F line=1 -f side=RIGHT --jq .html_url
+          fi
